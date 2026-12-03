@@ -34,6 +34,7 @@ A flashcard study application for creating, organizing, and quizzing yourself on
 - **Excel/CSV Upload** - Column A = question, Column B = answer, Column C = link (optional). Duplicate questions in the same deck are updated (answer + link) instead of rejected. Duplicate questions within a single upload batch are deduplicated (last row wins).
 - **File Preview** - When creating a new deck from a spreadsheet, cards are parsed client-side and displayed for review before creation. Individual cards can be removed from the preview.
 - **Reference Links** - Sub cards can include an optional URL that opens in a new tab from the card back.
+- **Text Formatting** - Answers and explanations support basic formatting. Type `**text**` to make text bold, and start a line with `>` or indent with a tab to get indentation. Font size can be adjusted with the A−/A+ buttons when viewing answers in quiz mode.
 - **Responsive Design** - Dark theme with mobile-friendly layout. Cards collapse to single column on small screens.
 
 ## Getting Started

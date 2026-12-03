@@ -4,6 +4,7 @@ import { withRouter } from '../../utils/withRouter';
 import axios from '../../utils/api';
 import { safeHref } from '../../utils/safeLink';
 import { showToast } from '../../utils/toast';
+import formatText from '../../utils/formatText';
 
 const errorText = (err, fallback) =>
   (err && err.response && err.response.data && err.response.data.error) || fallback;
@@ -55,6 +56,7 @@ class Quiz extends Component {
     folderName: '',
     dueCounts: null, // { total, byFolder: [{ folderUuid, folderName, count }] }
     history: [],     // past quiz attempts for the selected folder
+    answerFontSize: 1.4, // rem
     ...initialRun,
   };
 
@@ -524,7 +526,9 @@ class Quiz extends Component {
         ) : (
           <div className="quiz__flash">
             {revealed
-              ? <div className="quiz__answer">{right || <em>No answer saved for this card.</em>}</div>
+              ? <div className="quiz__answer" style={{ fontSize: `${this.state.answerFontSize}rem` }}>
+                  {right ? formatText(right) : <em>No answer saved for this card.</em>}
+                </div>
               : <button className="folders__btn folders__btn--primary" onClick={() => this.setState({ revealed: true })}>Show answer</button>}
           </div>
         )}
@@ -535,8 +539,14 @@ class Quiz extends Component {
           </p>
         )}
         {(answered || revealed) && card.explanation && (
-          <div className="quiz__explanation">
-            <strong>Explanation:</strong> {card.explanation}
+          <div className="quiz__explanation" style={{ fontSize: `${this.state.answerFontSize * 0.85}rem` }}>
+            <strong>Explanation:</strong> {formatText(card.explanation)}
+          </div>
+        )}
+        {(answered || revealed) && (
+          <div className="quiz__font-size">
+            <button className="quiz__font-btn" onClick={() => this.setState(s => ({ answerFontSize: Math.max(0.8, s.answerFontSize - 0.2) }))}>A−</button>
+            <button className="quiz__font-btn" onClick={() => this.setState(s => ({ answerFontSize: Math.min(3, s.answerFontSize + 0.2) }))}>A+</button>
           </div>
         )}
         {(answered || revealed) && safeHref(card.link) && (
@@ -602,8 +612,8 @@ class Quiz extends Component {
               <li key={result.card.uuid} className="quiz__missed-item">
                 <p className="quiz__missed-q">{result.card.question}</p>
                 {result.given && <p className="quiz__missed-given"><strong>Your answer:</strong> {result.given}</p>}
-                <p className="quiz__missed-a"><strong>Correct answer:</strong> {result.card.answer}</p>
-                {result.card.explanation && <p className="quiz__missed-explanation"><strong>Explanation:</strong> {result.card.explanation}</p>}
+                <p className="quiz__missed-a"><strong>Correct answer:</strong> {formatText(result.card.answer)}</p>
+                {result.card.explanation && <p className="quiz__missed-explanation"><strong>Explanation:</strong> {formatText(result.card.explanation)}</p>}
                 {safeHref(result.card.link) && <a className="quiz__link" href={safeHref(result.card.link)} target="_blank" rel="noopener noreferrer">Learn more</a>}
               </li>
             ))}

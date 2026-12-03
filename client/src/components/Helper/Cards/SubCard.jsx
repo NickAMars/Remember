@@ -3,6 +3,7 @@ import axios, { errorMessage } from '../../../utils/api';
 import { safeHref } from '../../../utils/safeLink';
 import {UpdateButton, RemoveButton} from '../Buttons';
 import { showToast } from '../../../utils/toast';
+import formatText from '../../../utils/formatText';
 import WrongAnswers from '../InputField/WrongAnswers';
 
 class SubCard extends Component {
@@ -185,11 +186,11 @@ class SubCard extends Component {
               <RemoveButton onClick={this.openDeleteConfirm} ID={this.props.uuid} />
             </div>}
             <div className="card__description">
-              {this.props.descriptions}
+              {formatText(this.props.descriptions)}
             </div>
             {this.props.explanation && (
               <div className="card__explanation">
-                <strong>Explanation:</strong> {this.props.explanation}
+                <strong>Explanation:</strong> {formatText(this.props.explanation)}
               </div>
             )}
             <div className="card__back-footer">

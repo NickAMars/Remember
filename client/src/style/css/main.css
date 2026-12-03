@@ -2440,6 +2440,10 @@ body.nav-open .breadcrumb {
 .quiz__missed-explanation { color: var(--color-text-secondary); font-style: italic; margin-top: 0.3rem; }
 .quiz__explanation { margin-top: 1rem; padding: 0.8rem 1rem; font-size: 1.2rem; color: var(--color-text-secondary); background: var(--color-bg-secondary, rgba(0,0,0,0.05)); border-radius: 0.6rem; line-height: 1.5; }
 
+.quiz__font-size { display: flex; gap: 0.4rem; margin-top: 0.8rem; }
+.quiz__font-btn { padding: 0.25rem 0.6rem; font-size: 0.95rem; font-weight: 600; border: 1px solid var(--color-border, #ccc); border-radius: var(--radius-sm, 4px); background: var(--color-bg, #fff); color: var(--color-text); cursor: pointer; line-height: 1; }
+.quiz__font-btn:hover { background: var(--color-bg-secondary, #f0f0f0); }
+
 .quiz__difficulty { display: flex; align-items: center; gap: 1rem; margin-top: 1.2rem; flex-wrap: wrap; }
 .quiz__difficulty-label { font-size: 1.15rem; color: var(--color-text-muted); }
 .quiz__difficulty-btns { display: flex; gap: 0.5rem; }
