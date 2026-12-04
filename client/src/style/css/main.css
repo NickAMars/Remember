@@ -1154,6 +1154,11 @@ body.nav-open .breadcrumb {
   padding: 2rem;
 }
 
+/* Drag-and-drop reordering */
+.card-drag-wrapper { transition: transform 0.15s ease; }
+.card-drag-wrapper--dragging { opacity: 0.4; }
+.card-drag-wrapper--over { outline: 2px dashed var(--color-primary); outline-offset: 4px; border-radius: 0.6rem; }
+
 .xcontainer-main {
   display: flex;
   justify-content: center;

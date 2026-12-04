@@ -15,7 +15,7 @@ const DEFAULT_PAGE_SIZE = 10;
 const SEARCH_DELAY_MS = 300;
 const PIE_CHART_SLICES = 6;
 
-/** One deck's cards, with paging, search, shuffle and an "add cards" dialog. */
+/** One deck's cards, with paging, search, drag-and-drop reorder, and an "add cards" dialog. */
 class SmallCards extends PureComponent{
 
   constructor(props){
@@ -38,6 +38,8 @@ class SmallCards extends PureComponent{
       searchQuery: '',
       resetFlip: 0,
       shuffled: false,
+      dragIndex: null,
+      dragOverIndex: null,
       page: 0,
       pageSize: DEFAULT_PAGE_SIZE,
       pieData: [],
@@ -61,8 +63,8 @@ class SmallCards extends PureComponent{
   fetchCards = () => {
     // A public deck is already fully loaded; paging and search happen in render.
     if (!this.state.isOwner) return;
-    const { page, pageSize, searchQuery, shuffled } = this.state;
-    this.props.getSmallCards(this.deckUuid, { page, pageSize, search: searchQuery || undefined, shuffle: shuffled });
+    const { page, pageSize, searchQuery } = this.state;
+    this.props.getSmallCards(this.deckUuid, { page, pageSize, search: searchQuery || undefined });
   }
 
   fetchPieData = () => {
@@ -250,7 +252,50 @@ static getDerivedStateFromProps(nextProps, prevState){
   }
 
   shuffleCards = () => {
-    this.setState(prev => ({ shuffled: !prev.shuffled, page: 0 }), this.fetchCards);
+    if (this.state.shuffled) {
+      this.setState({ shuffled: false }, this.fetchCards);
+      return;
+    }
+    const items = [...this.props.showsubcards.items];
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    this.props.dispatch({ type: 'GET_SMALLCARDS', payload: items, total: this.props.showsubcards.total });
+    this.setState({ shuffled: true });
+  }
+
+  onDragStart = (index) => {
+    this.setState({ dragIndex: index });
+  }
+
+  onDragOver = (event, index) => {
+    event.preventDefault();
+    if (this.state.dragOverIndex !== index) {
+      this.setState({ dragOverIndex: index });
+    }
+  }
+
+  onDragEnd = async () => {
+    const { dragIndex, dragOverIndex } = this.state;
+    this.setState({ dragIndex: null, dragOverIndex: null });
+    if (dragIndex === null || dragOverIndex === null || dragIndex === dragOverIndex) return;
+
+    const items = [...this.props.showsubcards.items];
+    const [moved] = items.splice(dragIndex, 1);
+    items.splice(dragOverIndex, 0, moved);
+
+    // Optimistic update so the UI feels instant.
+    this.props.dispatch({ type: 'GET_SMALLCARDS', payload: items, total: this.props.showsubcards.total });
+
+    try {
+      await axios.put(`/api/profile/MasterCard/${this.deckUuid}/subcards/reorder`, {
+        cardUuids: items.map(card => card.uuid),
+      });
+    } catch (error) {
+      showToast(errorMessage(error, 'Failed to save card order'));
+      this.fetchCards();
+    }
   }
 
   setPage = (pageNumber) => {
@@ -558,10 +603,24 @@ static getDerivedStateFromProps(nextProps, prevState){
         {this.renderPagination(totalCards, 'top')}
         <div className="row">
         {
-         displayCards.map((card) => <SubCard key={card.uuid} {...card} masterCardUuid={this.deckUuid} isOwner={isOwner} isDefault={isDefaultCard} onView={this.onCardView} onChanged={this.onCardChanged} resetFlip={this.state.resetFlip}
-           selectable={isOwner && !isDefaultCard}
-           selected={this.state.allCardsSelected || this.state.selectedCardUuids.includes(card.uuid)}
-           onSelect={this.onCardSelect} />)
+         displayCards.map((card, index) => {
+           const draggable = isOwner && !isDefaultCard && !searchQuery.trim();
+           return (
+             <div
+               key={card.uuid}
+               draggable={draggable}
+               onDragStart={draggable ? () => this.onDragStart(index) : undefined}
+               onDragOver={draggable ? (event) => this.onDragOver(event, index) : undefined}
+               onDragEnd={draggable ? this.onDragEnd : undefined}
+               className={`card-drag-wrapper${this.state.dragOverIndex === index ? ' card-drag-wrapper--over' : ''}${this.state.dragIndex === index ? ' card-drag-wrapper--dragging' : ''}`}
+             >
+               <SubCard {...card} masterCardUuid={this.deckUuid} isOwner={isOwner} isDefault={isDefaultCard} onView={this.onCardView} onChanged={this.onCardChanged} resetFlip={this.state.resetFlip}
+                 selectable={isOwner && !isDefaultCard}
+                 selected={this.state.allCardsSelected || this.state.selectedCardUuids.includes(card.uuid)}
+                 onSelect={this.onCardSelect} />
+             </div>
+           );
+         })
         }
         </div>
         {this.renderPagination(totalCards, 'bottom')}
@@ -621,4 +680,12 @@ export const mapStateToProps = (state) => {
   };
 }
 
-export default withRouter(connect(mapStateToProps, {getMasterTime, getSmallCards, getPoolSubCard, clearSubCards})(SmallCards));
+const mapDispatchToProps = (dispatch) => ({
+  getMasterTime: (...args) => dispatch(getMasterTime(...args)),
+  getSmallCards: (...args) => dispatch(getSmallCards(...args)),
+  getPoolSubCard: (...args) => dispatch(getPoolSubCard(...args)),
+  clearSubCards: () => dispatch(clearSubCards()),
+  dispatch,
+});
+
+export default withRouter(connect(mapStateToProps, mapDispatchToProps)(SmallCards));

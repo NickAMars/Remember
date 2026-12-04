@@ -2,14 +2,13 @@ import axios from '../utils/api';
 import * as type from '../actions/types';
 /** Cards ("sub cards") inside a deck. */
 export default {
-  getSmallCards : (deckUuid, { page, pageSize, search, shuffle } = {}) =>{
+  getSmallCards : (deckUuid, { page, pageSize, search } = {}) =>{
     return async dispatch => {
       try {
        const params = {};
        if (page !== undefined) params.page = page;
        if (pageSize !== undefined) params.pageSize = pageSize;
        if (search) params.search = search;
-       if (shuffle) params.shuffle = 'true';
        const response = await axios.get(`/api/profile/MasterCard/${deckUuid}/subcards`, { params });
        const data = response.data || {};
        dispatch( {type: type.GET_SUBCARDS, payload: data.items || data, total: data.total } );

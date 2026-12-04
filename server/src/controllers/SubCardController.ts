@@ -32,8 +32,8 @@ const reviewManyBody = z.object({
   message: 'Pick at least one card, or choose all cards',
 });
 
-const cardListQuery = paginationQuery.extend({
-  shuffle: z.enum(['true', 'false']).optional(),
+const reorderBody = z.object({
+  cardUuids: z.array(z.string().regex(UUID_REGEX)).min(1).max(MAX_CARDS_PER_REQUEST),
 });
 
 @injectable()
@@ -55,8 +55,8 @@ export class SubCardController implements Controller {
       this.service.getTopViewed(uuidParam(request), userUuid(request))));
 
     router.get(`${deckPath}/subcards`, handle(async (request) => {
-      const { shuffle, ...query } = parse(cardListQuery, request.query);
-      return this.service.getForMasterCard(uuidParam(request), userUuid(request), resolvePagination(query), shuffle === 'true');
+      const query = parse(paginationQuery, request.query);
+      return this.service.getForMasterCard(uuidParam(request), userUuid(request), resolvePagination(query));
     }));
 
     router.post(`${deckPath}/subcards`, handle(async (request) => {
@@ -67,6 +67,12 @@ export class SubCardController implements Controller {
     router.put(`${deckPath}/subcards/review`, handle(async (request) => {
       const { markedForReview, cardUuids, allCards, search } = parse(reviewManyBody, request.body);
       return this.service.setReviewForMany(uuidParam(request), userUuid(request), markedForReview, { cardUuids, allCards, search });
+    }));
+
+    router.put(`${deckPath}/subcards/reorder`, handle(async (request) => {
+      const { cardUuids } = parse(reorderBody, request.body);
+      await this.service.reorder(uuidParam(request), userUuid(request), cardUuids);
+      return { ok: true };
     }));
 
     router.put(`${cardPath}/view`, handle(async (request) => {

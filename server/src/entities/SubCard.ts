@@ -39,6 +39,10 @@ export class SubCard {
   @Column({ type: 'int', default: 0 })
   views: number;
 
+  /** Display order within the deck. Lower values come first. */
+  @Column({ type: 'int', default: 0 })
+  position: number;
+
   @Column({ type: 'int' })
   masterCardId: number;
 

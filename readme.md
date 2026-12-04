@@ -26,7 +26,8 @@ A flashcard study application for creating, organizing, and quizzing yourself on
 - **Search** - Server-side search across deck titles and card questions with debounced input.
 - **Pagination** - Server-side pagination for both decks and cards with configurable page sizes (5, 10, 20, 50).
 - **Card Size Control** - Adjustable grid layout for sub cards (S/M/L/XL). Persisted in localStorage.
-- **Shuffle** - Server-side random ordering of cards (`ORDER BY RANDOM()`), toggled per session.
+- **Drag-and-Drop Reorder** - Rearrange cards within a deck by dragging and dropping. The new order is saved to the server and persists across sessions. Disabled while searching.
+- **Shuffle** - Client-side random ordering of the current page's cards, toggled per session. Unshuffling restores the saved order.
 - **Reset Cards** - Flip all cards back to the question side with one click.
 - **Pie Chart** - Most viewed sub cards displayed in a pie chart, independent of pagination.
 - **Study Timer** - Time spent studying each deck is recorded and displayed in a progress chart.
