@@ -8,6 +8,7 @@ import WrongAnswers from '../InputField/WrongAnswers';
 
 class SubCard extends Component {
   titleRef = React.createRef();
+  cardRef = React.createRef();
 
   state = {
     flipped: false,
@@ -21,6 +22,53 @@ class SubCard extends Component {
     editMarkedForReview: this.props.markedForReview || false,
     editWrongAnswers: this.props.wrongAnswers || [],
     updateError: '',
+    speakingTitle: false,
+    speakingDescription: false,
+    speakingExplanation: false,
+  }
+
+  stripFormatting = (text) => {
+    if (!text) return '';
+    return text
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/^>\s?/gm, '')
+      .replace(/^-\s?/gm, '')
+      .replace(/\t/g, ' ');
+  }
+
+  cachedVoice = null;
+
+  pickFriendlyVoice = () => {
+    if (this.cachedVoice) return this.cachedVoice;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+    const pick = voices.find(v => /samantha/i.test(v.name))
+      || voices.find(v => /karen|fiona|moira|tessa/i.test(v.name))
+      || voices.find(v => /google.*female|google.*us/i.test(v.name))
+      || voices.find(v => v.lang.startsWith('en') && /female/i.test(v.name))
+      || voices.find(v => v.lang.startsWith('en'));
+    if (pick) this.cachedVoice = pick;
+    return pick;
+  }
+
+  speak = (text, field) => {
+    const stateKey = field === 'title' ? 'speakingTitle' : field === 'description' ? 'speakingDescription' : 'speakingExplanation';
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      this.setState({ speakingTitle: false, speakingDescription: false, speakingExplanation: false });
+      return;
+    }
+    const plain = this.stripFormatting(text);
+    if (!plain.trim()) return;
+    const utterance = new SpeechSynthesisUtterance(plain);
+    utterance.pitch = 1.15;
+    utterance.rate = 0.82;
+    const voice = this.pickFriendlyVoice();
+    if (voice) utterance.voice = voice;
+    utterance.onend = () => this.setState({ [stateKey]: false });
+    utterance.onerror = () => this.setState({ [stateKey]: false });
+    this.setState({ [stateKey]: true });
+    window.speechSynthesis.speak(utterance);
   }
 
   toggleFlip = () => {
@@ -117,8 +165,22 @@ class SubCard extends Component {
   onTitleScroll = () => { this.checkOverflow(); }
 
   componentDidMount() {
+    // Pre-load voices so they're ready when user clicks the audio button
+    window.speechSynthesis.getVoices();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = () => this.pickFriendlyVoice();
+    }
     this.checkOverflow();
     if (this.titleRef.current) this.titleRef.current.addEventListener('scroll', this.onTitleScroll);
+    document.addEventListener('click', this.handleOutsideClick);
+  }
+
+  handleOutsideClick = (event) => {
+    if (!window.speechSynthesis.speaking) return;
+    if (this.cardRef.current && !this.cardRef.current.contains(event.target)) {
+      window.speechSynthesis.cancel();
+      this.setState({ speakingTitle: false, speakingDescription: false, speakingExplanation: false });
+    }
   }
 
   componentDidUpdate(prevProps) {
@@ -143,6 +205,8 @@ class SubCard extends Component {
 
   componentWillUnmount() {
     if (this.titleRef.current) this.titleRef.current.removeEventListener('scroll', this.onTitleScroll);
+    document.removeEventListener('click', this.handleOutsideClick);
+    if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
   }
 
   render() {
@@ -150,7 +214,14 @@ class SubCard extends Component {
     const referenceLink = safeHref(this.props.link);
 
     return (
-      <div className="container-card">
+      <div
+        className="container-card"
+        ref={this.cardRef}
+        tabIndex="0"
+        role="button"
+        aria-label={`Flashcard: ${this.props.title}. Press Enter to flip.`}
+        onKeyDown={(event) => { if (event.key === 'Enter' && event.target === this.cardRef.current) this.toggleFlip(); }}
+      >
         <div className={`card ${flipped ? 'card--flipped' : ''}`}>
           <div className="card__side card__side--front" onClick={this.toggleFlip} style={{cursor:'pointer'}}>
             {(this.props.selectable || this.props.markedForReview) && (
@@ -169,6 +240,19 @@ class SubCard extends Component {
               </div>
             )}
             <div className="card__title card__title--center" ref={this.titleRef}><span className="card__title-text">{this.props.title}</span></div>
+            <button
+              className={`card__audio-btn ${this.state.speakingTitle ? 'card__audio-btn--active' : ''}`}
+              title={this.state.speakingTitle ? 'Stop audio' : 'Read title aloud'}
+              onClick={(event) => { event.stopPropagation(); this.speak(this.props.title, 'title'); }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                {this.state.speakingTitle
+                  ? <line x1="23" y1="9" x2="17" y2="15" />
+                  : <><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></>
+                }
+              </svg>
+            </button>
           </div>
           <div className="card__side card__side--back">
             {this.props.isOwner !== false && !this.props.isDefault && <div className="card__svg u-br-bt">
@@ -185,12 +269,38 @@ class SubCard extends Component {
               <UpdateButton onClick={this.openUpdateModal} masterinfo={{uuid: this.props.uuid, title: this.props.title}}/>
               <RemoveButton onClick={this.openDeleteConfirm} ID={this.props.uuid} />
             </div>}
-            <div className="card__description">
-              {formatText(this.props.descriptions)}
+            <div className="card__description card__description--with-audio">
+              <div>{formatText(this.props.descriptions)}</div>
+              <button
+                className={`card__audio-btn card__audio-btn--inline ${this.state.speakingDescription ? 'card__audio-btn--active' : ''}`}
+                title={this.state.speakingDescription ? 'Stop audio' : 'Read answer aloud'}
+                onClick={(event) => { event.stopPropagation(); this.speak(this.props.descriptions, 'description'); }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  {this.state.speakingDescription
+                    ? <line x1="23" y1="9" x2="17" y2="15" />
+                    : <><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></>
+                  }
+                </svg>
+              </button>
             </div>
             {this.props.explanation && (
-              <div className="card__explanation">
-                <strong>Explanation:</strong> {formatText(this.props.explanation)}
+              <div className="card__explanation card__explanation--with-audio">
+                <div><strong>Explanation:</strong> {formatText(this.props.explanation)}</div>
+                <button
+                  className={`card__audio-btn card__audio-btn--inline ${this.state.speakingExplanation ? 'card__audio-btn--active' : ''}`}
+                  title={this.state.speakingExplanation ? 'Stop audio' : 'Read explanation aloud'}
+                  onClick={(event) => { event.stopPropagation(); this.speak(this.props.explanation, 'explanation'); }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    {this.state.speakingExplanation
+                      ? <line x1="23" y1="9" x2="17" y2="15" />
+                      : <><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></>
+                    }
+                  </svg>
+                </button>
               </div>
             )}
             <div className="card__back-footer">
